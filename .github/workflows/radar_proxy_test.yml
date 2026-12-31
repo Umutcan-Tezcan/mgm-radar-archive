@@ -1,0 +1,28 @@
+name: MGM Radar Fetcher (Proxy Test)
+
+# TEST surumu: sadece elle calistirilir. Eski "MGM Radar Fetcher" oldugu gibi kalir.
+# Calismasi icin repo Secrets'a MGM_PROXY_URL eklenmeli, bicim:
+#   http://KULLANICI:SIFRE@PROXY_ADRESI:PORT
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch-and-upload:
+    name: Proxy ile Radar Görüntüsü Çek (Test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Proxy ile çek, Drive'a doğrudan yükle
+        env:
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          MGM_PROXY_URL: ${{ secrets.MGM_PROXY_URL }}
+          RADAR_STATION: ist
+          RADAR_PRODUCT: ppi
+        run: python main.py

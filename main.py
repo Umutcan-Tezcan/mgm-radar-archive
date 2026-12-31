@@ -58,6 +58,10 @@ HEADERS = {
 
 REQUEST_TIMEOUT = 30  # saniye
 
+# TEST: Sadece MGM istegi bu proxy uzerinden gider (Drive yuklemesi dogrudan).
+# Bos birakilirsa eskisi gibi dogrudan baglanir.
+MGM_PROXY_URL = os.environ.get("MGM_PROXY_URL", "").strip()
+
 
 # ---------------------------------------------------------------------------
 # Yardımcı fonksiyonlar
@@ -99,7 +103,18 @@ def fetch_radar_image(station: str, product: str) -> bytes:
     log.info("Radar görüntüsü indiriliyor: %s", url)
 
     try:
-        response = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        proxies = (
+            {"http": MGM_PROXY_URL, "https": MGM_PROXY_URL} if MGM_PROXY_URL else None
+        )
+        log.info("Baglanti yolu: %s", "proxy" if proxies else "dogrudan")
+        response = requests.get(
+            url, headers=HEADERS, timeout=REQUEST_TIMEOUT, proxies=proxies
+        )
+        log.info(
+            "MGM yaniti: HTTP %s | Content-Type: %s",
+            response.status_code,
+            response.headers.get("Content-Type", "?"),
+        )
         response.raise_for_status()
     except requests.exceptions.HTTPError as exc:
         log.error("HTTP hatası: %s", exc)
