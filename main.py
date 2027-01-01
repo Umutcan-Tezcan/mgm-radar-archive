@@ -19,6 +19,12 @@ import logging
 import tempfile
 from datetime import datetime, timezone, timedelta
 
+try:
+    from zoneinfo import ZoneInfo
+    ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
+except Exception:  # tz verisi yoksa Turkiye sabit UTC+3
+    ISTANBUL_TZ = timezone(timedelta(hours=3))
+
 import requests
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -156,7 +162,7 @@ def latest_drive_md5(service, folder_id: str) -> str | None:
     results = (
         service.files()
         .list(
-            q=f"'{folder_id}' in parents and trashed=false and name contains '_radar.jpg'",
+            q=f"'{folder_id}' in parents and trashed=false and mimeType='image/jpeg'",
             orderBy="createdTime desc",
             pageSize=1,
             fields="files(id, name, md5Checksum)",
@@ -225,7 +231,15 @@ def main() -> None:
 
     # -- Zaman damgalı dosya adı ---------------------------------------------
     now_utc  = datetime.now(timezone.utc)
-    filename = now_utc.strftime("%Y-%m-%d_%H-%M") + f"_{station}_{product}_radar.jpg"
+    # Dosya adinin sonuna indirme anindaki Istanbul saati eklenir, or.
+    # 2027-01-01_16-18_ist_ppi_radar [2027-01-01 19.18].jpg
+    now_ist  = now_utc.astimezone(ISTANBUL_TZ)
+    filename = (
+        now_utc.strftime("%Y-%m-%d_%H-%M")
+        + f"_{station}_{product}_radar"
+        + now_ist.strftime(" [%Y-%m-%d %H.%M]")
+        + ".jpg"
+    )
     log.info("Oturum başladı | %s", now_utc.isoformat())
 
     # -- Radar görüntüsü indir ------------------------------------------------
