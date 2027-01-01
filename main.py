@@ -14,6 +14,7 @@ Ortam Degiskenleri (GitHub Secrets):
 import os
 import sys
 import json
+import hashlib
 import logging
 import tempfile
 from datetime import datetime, timezone, timedelta
@@ -150,6 +151,26 @@ def save_temp_image(data: bytes, filename: str) -> str:
     return filepath
 
 
+def latest_drive_md5(service, folder_id: str) -> str | None:
+    """Klasore en son yuklenen radar dosyasinin MD5 ozetini dondurur."""
+    results = (
+        service.files()
+        .list(
+            q=f"'{folder_id}' in parents and trashed=false and name contains '_radar.jpg'",
+            orderBy="createdTime desc",
+            pageSize=1,
+            fields="files(id, name, md5Checksum)",
+            spaces="drive",
+        )
+        .execute()
+    )
+    files = results.get("files", [])
+    if not files:
+        return None
+    log.info("Son yuklenen dosya: %s", files[0].get("name"))
+    return files[0].get("md5Checksum")
+
+
 def upload_to_drive(service, filepath: str, filename: str, folder_id: str) -> str:
     """
     Dosyayı Google Drive klasörüne yükler.
@@ -216,6 +237,13 @@ def main() -> None:
     # -- Google Drive'a yükle -------------------------------------------------
     try:
         drive_service = build_drive_service(drive_token)
+        # MGM goruntusu guncellenmemisse (radar durmus) ayni resmi tekrar yukleme
+        if hashlib.md5(image_data).hexdigest() == latest_drive_md5(drive_service, folder_id):
+            log.warning(
+                "MGM görüntüsü son kayıttan beri değişmemiş (radar güncellenmiyor "
+                "olabilir). Yükleme atlandı."
+            )
+            return
         upload_to_drive(drive_service, tmp_path, filename, folder_id)
     finally:
         # Her koşulda geçici dosyayı temizle
